@@ -482,12 +482,17 @@ if (!class_exists('XmlExportUser')) {
 
                     if ($is_xml_export) {
                         $element_name = (!empty($fieldName)) ? preg_replace('/[^a-z0-9_:-]/i', '', $fieldName) : 'untitled_' . $ID;
+                        if ($element_name === '' || preg_match('/^[0-9-]/', $element_name)) {
+                            $element_name = function_exists('wp_all_export_filter_xml_element_name') ? wp_all_export_filter_xml_element_name($fieldName, $ID) : 'untitled_' . $ID;
+                        }
 
                         if (strpos($element_name, ":") !== false) {
                             $element_name_parts = explode(":", $element_name);
                             $element_name_ns = (empty($element_name_parts[0])) ? '' : $element_name_parts[0];
                             $element_name = (empty($element_name_parts[1])) ? 'untitled_' . $ID : preg_replace('/[^a-z0-9_-]/i', '', $element_name_parts[1]);
                         }
+
+                        $element_name = $element_name === '' ? 'untitled_' . $ID : $element_name;
                     }
 
                     $fieldSnipped = (!empty($fieldPhp) and !empty($fieldCode)) ? $fieldCode : false;
@@ -639,8 +644,30 @@ if (!class_exists('XmlExportUser')) {
                                         if (strpos($fieldCode, '[') === 0) {
                                             $val = do_shortcode(str_replace("%%VALUE%%", $val, $fieldCode));
                                         } else {
-                                            // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- User-defined PHP code execution is an intentional feature for custom export processing
-                                            $val = eval('return ' . stripcslashes(str_replace("%%VALUE%%", $val, $fieldCode)) . ';');
+                                            if ( ! function_exists('wp_all_export_bind_eval_values')) {
+                                                require_once PMUE_ROOT_DIR . '/libraries/wp_all_export_bind_eval_values.php';
+                                            }
+                                            $wpae_bound = array($val);
+                                            $wpae_snippet = str_replace("%%VALUE%%", wp_all_export_bound_placeholder(0), stripcslashes($fieldCode));
+                                            try {
+                                                // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- intentional: evaluates the admin-authored PHP snippet; the SQL value is bound unless it is a plain literal
+                                                $val = eval('return ' . wp_all_export_bind_eval_values($wpae_snippet, $wpae_bound) . ';');
+                                            } catch (\ParseError $e) {
+                                                // An empty value pasted in the old way can leave invalid PHP; read it as null instead.
+                                                if (trim((string) $val) !== '') {
+                                                    throw $e;
+                                                }
+                                                // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- intentional: same snippet, value bound
+                                                $val = eval('return ' . wp_all_export_bind_eval_values($wpae_snippet) . ';');
+                                            } catch (\TypeError $e) {
+                                                // A non-numeric value where the snippet needs a number used to be coerced to its leading number instead of stopping the export.
+                                                if ( ! is_string($val) || is_numeric(trim($val))) {
+                                                    throw $e;
+                                                }
+                                                $wpae_bound = array((float) $val);
+                                                // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- intentional: same snippet, value coerced to a number
+                                                $val = eval('return ' . wp_all_export_bind_eval_values($wpae_snippet) . ';');
+                                            }
                                         }
                                     }
                                     wp_all_export_write_article($article, $element_name, apply_filters('pmxe_sql_field', $val, $element_name, $user->ID));

@@ -1,8 +1,8 @@
 === WP All Export – User Export Add-On ===
 Contributors: soflyy, wpallimport
 Requires at least: 5.2
-Tested up to: 7.1
-Stable tag: 1.0.4
+Tested up to: 7.2
+Stable tag: 1.0.5
 Requires PHP: 7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -223,6 +223,11 @@ Premium users can just email their technical questions to our support staff, who
 9. Export Users Confirm and Run
 
 == Changelog ==
+
+= 1.0.5 =
+* security improvement: fixes CVE-2026-146632
+* bug fix: user XML exports no longer fail when a column is renamed to a non-Latin name, such as Cyrillic
+* bug fix: resolve PHP 8.4 and 8.5 deprecation notices
 
 = 1.0.4 =
 * improvement: address fields are listed with User Meta, which needs the User Export Add-On Pro, instead of exporting as empty columns

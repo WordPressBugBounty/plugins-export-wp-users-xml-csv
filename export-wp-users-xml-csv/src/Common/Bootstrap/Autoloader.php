@@ -44,6 +44,9 @@ class Autoloader
      */
     private function legacyAutoload($className)
     {
+        if ( ! preg_match('/Xml|PMUE|FilteringUsers/m', $className) ) {
+            return false;
+        }
 
         $is_prefix = false;
         $filePath = str_replace('_', '/', preg_replace('%^' . preg_quote($this->prefix, '%') . '%', '', strtolower($className), 1, $is_prefix)) . '.php';
